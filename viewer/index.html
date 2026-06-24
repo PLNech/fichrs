@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en" data-st-stage="night">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>View only</title>
+<!--
+  fichrs view-only viewer (snow-trail · dark stage).
+
+  A companion to Gokapi: serve this as a static page and rewrite a path to it
+  (e.g. nginx `location ^~ /v/`). It prompts for the file's password, fetches the
+  file from Gokapi, renders it to <canvas> with a baked diagonal watermark, and
+  strips the obvious save affordances. The document is the only bright thing on
+  the page, like a gallery wall.
+
+  Honest limit: pixels on screen are bytes in the browser. This deters casual
+  saving and stamps every view with a recipient + timestamp; it is provenance and
+  a deterrent, not DRM. Real protection stays password + expiry.
+
+  URL params:  ?n=<filename shown in header>   ?w=<watermark label, e.g. recipient>
+  Endpoints (Gokapi):  GET /downloadFile?id=…   POST /d?id=…   (optional GET /whoami)
+
+  The :root block below mirrors tokens.css (dark-stage subset) ON PURPOSE: this is
+  a security-sensitive, single-file page you want to audit whole. The themeable
+  surfaces (custom.css, the demo) consume tokens.css as the source of truth.
+-->
+<style>
+  :root {
+    color-scheme: dark;
+    --st-glacier: oklch(0.74 0.11 245);
+    --st-graphite: oklch(0.27 0.022 252);
+    --st-bg: oklch(0.175 0.012 252);
+    --st-surface: oklch(0.215 0.013 252);
+    --st-line: oklch(0.30 0.015 250);
+    --st-fg: oklch(0.885 0.008 250);
+    --st-fg-muted: oklch(0.66 0.012 250);
+    --st-r: 10px;
+    --st-r-sm: 8px;
+    --st-r-pill: 999px;
+    --st-font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --st-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+    background: var(--st-bg); color: var(--st-fg);
+    font: 15px/1.5 var(--st-font);
+    -webkit-user-select: none; user-select: none;
+  }
+  header {
+    padding: 11px 16px; background: var(--st-surface);
+    border-bottom: 1px solid var(--st-line);
+    display: flex; align-items: center; gap: 11px; flex-wrap: wrap;
+  }
+  header .mark { display: inline-flex; color: var(--st-glacier); flex: none; }
+  header .mark svg { width: 26px; height: 22px; display: block; }
+  header .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: color-mix(in oklab, var(--st-glacier) 16%, transparent);
+    color: var(--st-glacier);
+    border: 1px solid color-mix(in oklab, var(--st-glacier) 45%, transparent);
+    padding: 2px 10px; border-radius: var(--st-r-pill);
+    font-size: 12px; letter-spacing: .07em; text-transform: uppercase; font-weight: 600;
+  }
+  header .name { font-weight: 600; overflow-wrap: anywhere; }
+  header .hint { color: var(--st-fg-muted); font-size: 12.5px; margin-left: auto; }
+  main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 18px; }
+  #stage { max-width: 100%; }
+  canvas {
+    max-width: 100%; height: auto; display: block; border-radius: var(--st-r-sm);
+    box-shadow: 0 16px 50px rgba(0, 0, 0, .6);
+  }
+  .card {
+    background: var(--st-surface); border: 1px solid var(--st-line);
+    border-radius: 14px; padding: 28px; max-width: 360px; width: 100%;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .5);
+  }
+  .card .mark { display: block; color: var(--st-glacier); margin-bottom: 14px; }
+  .card .mark svg { width: 46px; height: 40px; }
+  .card h1 { font-size: 17px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .card p { color: var(--st-fg-muted); margin: 0 0 18px; font-size: 13.5px; }
+  .card input[type=password] {
+    width: 100%; padding: 10px 12px; border-radius: var(--st-r-sm);
+    border: 1px solid var(--st-line); background: var(--st-bg); color: var(--st-fg);
+    font-size: 15px; transition: border-color var(--st-ease) 140ms;
+  }
+  .card input[type=password]:focus {
+    outline: none; border-color: var(--st-glacier);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--st-glacier) 25%, transparent);
+  }
+  /* Primary action: glacier FILL + dark ink (8.3:1). White-on-glacier would be 2.2:1 — a fail. */
+  .card button {
+    margin-top: 14px; width: 100%; padding: 10px; border: 0; border-radius: var(--st-r-sm);
+    background: var(--st-glacier); color: var(--st-graphite);
+    font-size: 15px; font-weight: 700; cursor: pointer;
+    transition: filter var(--st-ease) 140ms;
+  }
+  .card button:hover { filter: brightness(1.08); }
+  .err { color: #f3766b; font-size: 13px; margin-top: 10px; min-height: 1.2em; }
+  .msg { text-align: center; color: var(--st-fg-muted); max-width: 420px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<header>
+  <span class="mark" aria-hidden="true">
+    <svg viewBox="0 0 120 104"><g fill="currentColor">
+      <g transform="translate(20 86) rotate(-26)" opacity="0.22"><ellipse cx="0" cy="0" rx="6" ry="9.5"/><ellipse cx="0.4" cy="13.5" rx="4.3" ry="5.2"/></g>
+      <g transform="translate(43 66) rotate(-26)" opacity="0.42"><ellipse cx="-5" cy="0" rx="6" ry="9.5"/><ellipse cx="-4.6" cy="13.5" rx="4.3" ry="5.2"/></g>
+      <g transform="translate(68 45) rotate(-26)" opacity="0.68"><ellipse cx="0" cy="0" rx="6" ry="9.5"/><ellipse cx="0.4" cy="13.5" rx="4.3" ry="5.2"/></g>
+      <g transform="translate(94 23) rotate(-26)" opacity="1"><ellipse cx="-5" cy="0" rx="6" ry="9.5"/><ellipse cx="-4.6" cy="13.5" rx="4.3" ry="5.2"/></g>
+    </g></svg>
+  </span>
+  <span class="badge">View only</span>
+  <span class="name" id="fname"></span>
+  <span class="hint">Viewing is limited and recorded. Saving is disabled.</span>
+</header>
+<main id="main">
+  <div class="card" id="pwcard" hidden>
+    <span class="mark" aria-hidden="true">
+      <svg viewBox="0 0 120 104"><g fill="currentColor">
+        <g transform="translate(20 86) rotate(-26)" opacity="0.22"><ellipse cx="0" cy="0" rx="6" ry="9.5"/><ellipse cx="0.4" cy="13.5" rx="4.3" ry="5.2"/></g>
+        <g transform="translate(43 66) rotate(-26)" opacity="0.42"><ellipse cx="-5" cy="0" rx="6" ry="9.5"/><ellipse cx="-4.6" cy="13.5" rx="4.3" ry="5.2"/></g>
+        <g transform="translate(68 45) rotate(-26)" opacity="0.68"><ellipse cx="0" cy="0" rx="6" ry="9.5"/><ellipse cx="0.4" cy="13.5" rx="4.3" ry="5.2"/></g>
+        <g transform="translate(94 23) rotate(-26)" opacity="1"><ellipse cx="-5" cy="0" rx="6" ry="9.5"/><ellipse cx="-4.6" cy="13.5" rx="4.3" ry="5.2"/></g>
+      </g></svg>
+    </span>
+    <h1>This document is protected</h1>
+    <p>Enter the password you were given to view it.</p>
+    <form id="pwform">
+      <input type="password" id="pw" autocomplete="off" autofocus placeholder="Password">
+      <button type="submit">View document</button>
+      <div class="err" id="pwerr"></div>
+    </form>
+  </div>
+  <div class="msg" id="msg" hidden></div>
+  <div id="stage" hidden><canvas id="cv"></canvas></div>
+</main>
+<script>
+(function () {
+  "use strict";
+  var id = location.pathname.replace(/\/+$/, "").split("/").pop();
+  var qs = new URLSearchParams(location.search);
+  var wmText = qs.get("w") || "";
+  var dispName = qs.get("n") || "";
+  if (dispName) document.getElementById("fname").textContent = dispName;
+
+  var pwcard = document.getElementById("pwcard");
+  var msg = document.getElementById("msg");
+  var stage = document.getElementById("stage");
+
+  // Viewer IP (provenance). Optional: wire an nginx endpoint that echoes the
+  // remote address (e.g. `location = /whoami { return 200 $remote_addr; }`).
+  // Absent that, the watermark simply omits the IP.
+  var viewerIp = "";
+  var ipReady = fetch("/whoami", { credentials: "same-origin" })
+    .then(function (r) { return r.ok ? r.text() : ""; })
+    .then(function (t) { viewerIp = (t || "").trim(); })
+    .catch(function () {});
+
+  function show(el) {
+    [pwcard, msg, stage].forEach(function (e) { e.hidden = (e !== el); });
+  }
+  function fail(text) { msg.textContent = text; show(msg); }
+
+  // Discourage casual capture; not pretended to be more than that.
+  ["contextmenu", "dragstart", "copy", "selectstart"].forEach(function (evt) {
+    document.addEventListener(evt, function (e) { e.preventDefault(); });
+  });
+
+  function drawWatermarked(bitmap) {
+    var cv = document.getElementById("cv");
+    cv.width = bitmap.width; cv.height = bitmap.height;
+    var ctx = cv.getContext("2d");
+    ctx.drawImage(bitmap, 0, 0);
+
+    // Full-image diagonal tiled watermark, baked into pixels. Overlaps content on
+    // purpose: row-offset so there is no clean removal corridor, and inpainting it
+    // away would have to repaint the whole document (garbling it). Deterrent, not DRM.
+    var accessed = new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC";
+    var stamp = "VIEW ONLY" + (wmText ? " · " + wmText : "") +
+                (viewerIp ? " · " + viewerIp : "") + " · " + accessed;
+    var size = Math.max(16, Math.round(cv.width / 22));
+    ctx.font = "600 " + size + "px system-ui, sans-serif";
+    var stepX = ctx.measureText(stamp).width + size * 3;
+    var stepY = size * 4.5;
+    ctx.save();
+    ctx.translate(cv.width / 2, cv.height / 2);
+    ctx.rotate(-Math.PI / 6);
+    var span = Math.hypot(cv.width, cv.height);
+    var row = 0;
+    for (var y = -span; y < span; y += stepY, row++) {
+      for (var x = -span + (row % 2) * stepX / 2; x < span; x += stepX) {
+        ctx.fillStyle = "rgba(0,0,0,0.13)";
+        ctx.fillText(stamp, x + 1.5, y + 1.5);
+        ctx.fillStyle = "rgba(255,255,255,0.17)";
+        ctx.fillText(stamp, x, y);
+      }
+    }
+    ctx.restore();
+    show(stage);
+  }
+
+  function fetchDoc() {
+    return fetch("/downloadFile?id=" + encodeURIComponent(id), { credentials: "same-origin" })
+      .then(function (r) {
+        var ct = r.headers.get("content-type") || "";
+        if (!r.ok) { return "GONE"; }
+        if (ct.indexOf("text/html") !== -1) {
+          // Both "needs password" and "expired/missing" come back as HTML 200.
+          // Gokapi's password page carries id="passwordFile"; the error page doesn't.
+          return r.text().then(function (html) {
+            return /id="passwordFile"|name="password"/.test(html) ? "NEEDS_PW" : "GONE";
+          });
+        }
+        return r.blob();
+      });
+  }
+
+  function render(blob) {
+    if (!dispName) document.getElementById("fname").textContent = "Shared document";
+    // Wait (briefly) for the viewer IP so it lands in the watermark; never block forever.
+    var guard = new Promise(function (res) { setTimeout(res, 1500); });
+    Promise.race([ipReady, guard]).then(function () {
+      createImageBitmap(blob).then(drawWatermarked, function () {
+        fail("This document type has no view-only preview. Ask the sender for a download link if needed.");
+      });
+    });
+  }
+
+  var GONE_MSG = "This link is no longer available — it may have expired or reached its view limit.";
+
+  function attempt() {
+    fetchDoc().then(function (res) {
+      if (res === "GONE") { fail(GONE_MSG); return; }
+      if (res === "NEEDS_PW") { show(pwcard); return; }
+      render(res);
+    }, function () { fail("Could not load the document. Check your connection and retry."); });
+  }
+
+  document.getElementById("pwform").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var pw = document.getElementById("pw").value;
+    var body = new URLSearchParams(); body.set("password", pw);
+    fetch("/d?id=" + encodeURIComponent(id), {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: body.toString()
+    }).then(function () { return fetchDoc(); }).then(function (res) {
+      if (res === "GONE") { fail(GONE_MSG); return; }
+      if (res === "NEEDS_PW") {
+        document.getElementById("pwerr").textContent = "Wrong password — try again.";
+        return;
+      }
+      render(res);
+    });
+  });
+
+  attempt();
+})();
+</script>
+</body>
+</html>

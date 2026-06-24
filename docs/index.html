@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fichrs — a snow-trail theme for Gokapi</title>
+<meta name="description" content="fichrs dresses self-hosted file sharing in snow and glacier light: a download-safe Gokapi admin overlay and a view-only watermarked viewer.">
+<link rel="icon" href="../assets/footprint.svg" type="image/svg+xml">
+
+<!-- Design tokens: the single source of truth (served from repo root). -->
+<link rel="stylesheet" href="../tokens.css">
+<!-- The REAL admin overlay styles, demonstrated live further down. -->
+<link rel="stylesheet" href="../custom.css">
+
+<style>
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--st-bg); color: var(--st-fg);
+    font-family: var(--st-font); line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--st-link); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 24px; }
+  .lead { max-width: 64ch; }
+
+  /* ---- buttons ---- */
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 11px 18px; border-radius: var(--st-r-sm);
+    font-weight: 650; font-size: 0.95rem; cursor: pointer;
+    border: 1px solid transparent; transition: filter var(--st-fast) var(--st-ease),
+      background var(--st-fast) var(--st-ease), border-color var(--st-fast) var(--st-ease);
+  }
+  .btn-primary { background: var(--st-glacier-deep); color: var(--st-paper); }  /* white 5.5:1 */
+  .btn-primary:hover { filter: brightness(1.08); text-decoration: none; }
+  .btn-ghost { background: transparent; color: var(--st-fg); border-color: var(--st-line); }
+  .btn-ghost:hover { border-color: var(--st-glacier); color: var(--st-link); text-decoration: none; }
+
+  /* ---- hero ---- */
+  header.hero { padding: 88px 0 64px; text-align: center; }
+  .mark { display: inline-flex; color: var(--st-glacier); }
+  /* On light chrome, glacier washes out (2.2:1). The mark uses glacier-deep (5.3:1). */
+  .hero .mark { color: var(--st-glacier-deep); }
+  .hero .mark svg { width: 132px; height: 114px; }
+  /* Opacity-only: a CSS `transform` here would override the SVG's positioning
+     transform="translate()" attribute and collapse every print to the origin. */
+  .hero .mark .pf { opacity: 0; }
+  @keyframes step-in { to { opacity: var(--o); } }
+  .hero .mark .pf-0 { --o: .22; animation: step-in .5s var(--st-ease) .15s forwards; }
+  .hero .mark .pf-1 { --o: .42; animation: step-in .5s var(--st-ease) .32s forwards; }
+  .hero .mark .pf-2 { --o: .68; animation: step-in .5s var(--st-ease) .49s forwards; }
+  .hero .mark .pf-3 { --o: 1;   animation: step-in .5s var(--st-ease) .66s forwards; }
+  @media (prefers-reduced-motion: reduce) {
+    .hero .mark .pf { animation: none; opacity: var(--o, 1); transform: none; }
+    .hero .mark .pf-0 { opacity: .22; } .hero .mark .pf-1 { opacity: .42; } .hero .mark .pf-2 { opacity: .68; }
+  }
+  .wordmark {
+    font-size: clamp(3rem, 9vw, 5rem); font-weight: 800; letter-spacing: -0.04em;
+    margin: 18px 0 6px; color: var(--st-fg); text-wrap: balance;
+  }
+  .wordmark .dot { color: var(--st-glacier-deep); }
+  .tagline { font-size: clamp(1.1rem, 2.4vw, 1.45rem); color: var(--st-fg); margin: 0 auto 10px; max-width: 36ch; text-wrap: balance; }
+  .subtag { color: var(--st-fg-muted); margin: 0 auto 30px; max-width: 56ch; }
+  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+  /* ---- sections ---- */
+  section { padding: 56px 0; border-top: 1px solid var(--st-line); }
+  section h2 { font-size: clamp(1.6rem, 4vw, 2.1rem); letter-spacing: -0.025em; margin: 0 0 6px; text-wrap: balance; }
+  section .sub { color: var(--st-fg-muted); margin: 0 0 28px; max-width: 60ch; }
+
+  /* ---- viewer demo (dark stage) ---- */
+  .stage {
+    border-radius: var(--st-r-lg); overflow: hidden; border: 1px solid var(--st-line);
+    box-shadow: var(--st-shadow-2);
+  }
+  .stage-bar {
+    display: flex; align-items: center; gap: 10px; padding: 11px 14px;
+    background: oklch(0.215 0.013 252); border-bottom: 1px solid oklch(0.30 0.015 250);
+  }
+  .stage-bar .mark svg { width: 24px; height: 20px; display: block; }
+  .stage-bar .badge {
+    display: inline-flex; gap: 6px; align-items: center;
+    background: color-mix(in oklab, var(--st-glacier) 16%, transparent);
+    color: var(--st-glacier); border: 1px solid color-mix(in oklab, var(--st-glacier) 45%, transparent);
+    padding: 2px 10px; border-radius: var(--st-r-pill); font-size: 12px;
+    letter-spacing: .07em; text-transform: uppercase; font-weight: 650;
+  }
+  .stage-bar .hint { margin-left: auto; color: oklch(0.66 0.012 250); font-size: 12.5px; }
+  .stage-body { background: oklch(0.175 0.012 252); padding: 26px; display: flex; justify-content: center; }
+  #viewer-canvas { max-width: 100%; height: auto; border-radius: var(--st-r-sm); box-shadow: 0 16px 50px rgba(0,0,0,.6); }
+  .stage-note { color: var(--st-fg-muted); font-size: 0.9rem; margin-top: 14px; }
+
+  /* ---- admin demo (mock Gokapi table) ---- */
+  .mockwin { border: 1px solid var(--st-line); border-radius: var(--st-r-lg); overflow: hidden; box-shadow: var(--st-shadow-1); background: var(--st-elevated); }
+  .mockwin .titlebar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--st-surface); border-bottom: 1px solid var(--st-line); font-size: 0.85rem; color: var(--st-fg-muted); }
+  .mockwin .dotrow { display: flex; gap: 6px; margin-right: 6px; }
+  .mockwin .dotrow i { width: 11px; height: 11px; border-radius: 50%; background: var(--st-line); display: inline-block; }
+  table.files { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+  table.files th, table.files td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--st-line); }
+  table.files th { color: var(--st-fg-muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: .04em; }
+  table.files tbody tr:hover { background: var(--st-surface); }
+  table.files .nm { font-weight: 600; }
+  table.files .chip { font-size: 0.76rem; padding: 1px 8px; border-radius: var(--st-r-pill); background: color-mix(in oklab, var(--st-glacier) 14%, transparent); color: var(--st-glacier-deep); }
+  table.files .chip.lim { background: color-mix(in oklab, var(--st-amber) 22%, transparent); color: oklch(0.42 0.09 62); }
+  .btn-del { border: 1px solid var(--st-line); background: transparent; color: oklch(0.5 0.16 25); border-radius: var(--st-r-sm); padding: 5px 10px; cursor: pointer; font: inherit; font-size: 0.85rem; }
+  .btn-del:hover { border-color: oklch(0.5 0.16 25); background: color-mix(in oklab, oklch(0.5 0.16 25) 8%, transparent); }
+  .demo-hint { color: var(--st-fg-muted); font-size: 0.88rem; margin-top: 12px; }
+  .demo-hint kbd { font-family: var(--st-mono); background: var(--st-surface); border: 1px solid var(--st-line); border-radius: 5px; padding: 1px 6px; font-size: 0.85em; }
+
+  /* ---- features ---- */
+  .feats { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; margin-top: 8px; }
+  .feat h3 { margin: 0 0 4px; font-size: 1.08rem; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+  .feat p { margin: 0; color: var(--st-fg-muted); font-size: 0.95rem; }
+  .feat .ic { color: var(--st-glacier-deep); flex: none; }
+
+  /* ---- palette ---- */
+  .swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .sw { border: 1px solid var(--st-line); border-radius: var(--st-r); overflow: hidden; }
+  .sw .chipc { height: 64px; }
+  .sw .meta { padding: 9px 11px; font-size: 0.8rem; }
+  .sw .meta .role { font-weight: 650; color: var(--st-fg); }
+  .sw .meta .val { color: var(--st-fg-muted); font-family: var(--st-mono); font-size: 0.74rem; }
+
+  /* ---- footer ---- */
+  footer { border-top: 1px solid var(--st-line); padding: 40px 0 64px; color: var(--st-fg-muted); font-size: 0.92rem; }
+  footer .row { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; }
+  footer .grow { flex: 1; }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="mark" aria-hidden="true">
+      <svg viewBox="0 0 120 104"><g fill="currentColor">
+        <g class="pf pf-0" transform="translate(20 86) rotate(-26)"><ellipse cx="0" cy="0" rx="6" ry="9.5"/><ellipse cx="0.4" cy="13.5" rx="4.3" ry="5.2"/></g>
+        <g class="pf pf-1" transform="translate(43 66) rotate(-26)"><ellipse cx="-5" cy="0" rx="6" ry="9.5"/><ellipse cx="-4.6" cy="13.5" rx="4.3" ry="5.2"/></g>
+        <g class="pf pf-2" transform="translate(68 45) rotate(-26)"><ellipse cx="0" cy="0" rx="6" ry="9.5"/><ellipse cx="0.4" cy="13.5" rx="4.3" ry="5.2"/></g>
+        <g class="pf pf-3" transform="translate(94 23) rotate(-26)"><ellipse cx="-5" cy="0" rx="6" ry="9.5"/><ellipse cx="-4.6" cy="13.5" rx="4.3" ry="5.2"/></g>
+      </g></svg>
+    </span>
+    <h1 class="wordmark">fichrs<span class="dot">.</span></h1>
+    <p class="tagline">A snow-trail theme for Gokapi.</p>
+    <p class="subtag">Self-hosted file sharing dressed in snow and glacier light: a download-safe admin overlay and a view-only watermarked viewer. A theme that rides Gokapi's <code>customDir</code> seam, never a fork.</p>
+    <div class="cta">
+      <a class="btn btn-primary" href="https://github.com/PLNech/fichrs">View on GitHub</a>
+      <a class="btn btn-ghost" href="#viewer">See the viewer</a>
+    </div>
+  </div>
+</header>
+
+<section id="viewer">
+  <div class="wrap">
+    <h2>The view-only viewer</h2>
+    <p class="sub lead">Mint a link that opens the document on a dark stage, behind a password, with a diagonal watermark baked into the pixels: recipient, IP, and access time. The mock below is rendered entirely in your browser.</p>
+    <div class="stage">
+      <div class="stage-bar">
+        <span class="mark" aria-hidden="true"><svg viewBox="0 0 120 104"><g fill="currentColor">
+          <g transform="translate(20 86) rotate(-26)" opacity="0.22"><ellipse cx="0" cy="0" rx="6" ry="9.5"/><ellipse cx="0.4" cy="13.5" rx="4.3" ry="5.2"/></g>
+          <g transform="translate(43 66) rotate(-26)" opacity="0.42"><ellipse cx="-5" cy="0" rx="6" ry="9.5"/><ellipse cx="-4.6" cy="13.5" rx="4.3" ry="5.2"/></g>
+          <g transform="translate(68 45) rotate(-26)" opacity="0.68"><ellipse cx="0" cy="0" rx="6" ry="9.5"/><ellipse cx="0.4" cy="13.5" rx="4.3" ry="5.2"/></g>
+          <g transform="translate(94 23) rotate(-26)" opacity="1"><ellipse cx="-5" cy="0" rx="6" ry="9.5"/><ellipse cx="-4.6" cy="13.5" rx="4.3" ry="5.2"/></g>
+        </g></svg></span>
+        <span class="badge">View only</span>
+        <span class="hint">Viewing is limited and recorded. Saving is disabled.</span>
+      </div>
+      <div class="stage-body"><canvas id="viewer-canvas" width="640" height="404"></canvas></div>
+    </div>
+    <p class="stage-note">The watermark overlaps the content on purpose, row-offset so there is no clean removal corridor. It is provenance and a deterrent, not DRM: pixels on screen are bytes in the browser. Real protection stays password plus expiry.</p>
+  </div>
+</section>
+
+<section id="admin">
+  <div class="wrap">
+    <h2>The download-safe admin</h2>
+    <p class="sub lead">The same <code>custom.css</code> and <code>admin.js</code> shipped in this repo, running live on a mock file list. Hover a row, click a delete button — these are the real behaviours, not a video.</p>
+    <div class="mockwin">
+      <div class="titlebar"><span class="dotrow"><i></i><i></i><i></i></span> Gokapi · Admin</div>
+      <table class="files">
+        <thead><tr><th>Filename</th><th>Downloads remaining</th><th>Type</th><th></th></tr></thead>
+        <tbody id="files-body"><!-- filled by demo.js --></tbody>
+      </table>
+    </div>
+    <p class="demo-hint">Try it: <kbd>hover</kbd> the snow photo (unlimited) to preview it; hover the limited image to see it refuse to spend a download; <kbd>click</kbd> a delete button to meet the confirm guard.</p>
+
+    <div class="feats">
+      <div class="feat">
+        <h3><span class="ic">◆</span> Download-safe preview</h3>
+        <p>Hotlinks count against a file's download limit in Gokapi. The preview fetches only unlimited files; limited ones show a cost note and never spend a download.</p>
+      </div>
+      <div class="feat">
+        <h3><span class="ic">◆</span> Accidental-delete guard</h3>
+        <p>Gokapi deletes on a single unconfirmed click. A capture-phase confirm names the file first, and Cancel suppresses the native handler.</p>
+      </div>
+      <div class="feat">
+        <h3><span class="ic">◆</span> Theme, not fork</h3>
+        <p>Pure CSS and JS dropped into <code>customDir</code>. It rides Gokapi's supported seam and survives upgrades. No AGPL source-offer liability, no re-merge tax.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="palette">
+  <div class="wrap">
+    <h2>One palette, two stages</h2>
+    <p class="sub lead">Light chrome for managing, a dark stage for viewing. Built in OKLCH; every fill and text pair is contrast-verified.</p>
+    <div class="swatches" id="swatches"></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap row">
+    <span class="mark" aria-hidden="true" style="color:var(--st-glacier-deep)"><svg viewBox="0 0 120 104" style="width:34px;height:30px"><g fill="currentColor">
+      <g transform="translate(20 86) rotate(-26)" opacity="0.30"><ellipse cx="0" cy="0" rx="6" ry="9.5"/><ellipse cx="0.4" cy="13.5" rx="4.3" ry="5.2"/></g>
+      <g transform="translate(43 66) rotate(-26)" opacity="0.55"><ellipse cx="-5" cy="0" rx="6" ry="9.5"/><ellipse cx="-4.6" cy="13.5" rx="4.3" ry="5.2"/></g>
+      <g transform="translate(68 45) rotate(-26)" opacity="0.78"><ellipse cx="0" cy="0" rx="6" ry="9.5"/><ellipse cx="0.4" cy="13.5" rx="4.3" ry="5.2"/></g>
+      <g transform="translate(94 23) rotate(-26)" opacity="1"><ellipse cx="-5" cy="0" rx="6" ry="9.5"/><ellipse cx="-4.6" cy="13.5" rx="4.3" ry="5.2"/></g>
+    </g></svg></span>
+    <span class="grow">fichrs · MIT licensed · a theme for <a href="https://github.com/Forceu/Gokapi">Gokapi</a></span>
+    <a href="https://github.com/PLNech/fichrs">GitHub</a>
+    <a href="https://github.com/PLNech/suivr">suivr</a>
+  </div>
+</footer>
+
+<script>
+// ---- (A) viewer demo: draw a mock sensitive document, then bake the watermark ----
+(function () {
+  var cv = document.getElementById("viewer-canvas");
+  var ctx = cv.getContext("2d");
+  var W = cv.width, H = cv.height;
+
+  // mock "identity document" so the view-only purpose reads instantly
+  ctx.fillStyle = "#eef2f6"; ctx.fillRect(0, 0, W, H);
+  // card
+  function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+  ctx.save();
+  ctx.shadowColor = "rgba(20,40,70,.18)"; ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
+  rr(46, 40, W-92, H-80, 16); ctx.fillStyle = "#ffffff"; ctx.fill();
+  ctx.restore();
+  // header band
+  rr(46, 40, W-92, 56, 16); ctx.fillStyle = "#166daf"; ctx.fill();
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(46, 80, W-92, 16);
+  ctx.fillStyle = "#166daf";
+  ctx.font = "700 20px system-ui, sans-serif"; ctx.fillText("IDENTITY  DOCUMENT", 70, 76);
+  ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.font = "600 12px system-ui, sans-serif";
+  ctx.fillText("SPECIMEN — NOT A REAL DOCUMENT", W-260, 73);
+  // photo box
+  ctx.fillStyle = "#dde4ea"; rr(72, 120, 120, 150, 8); ctx.fill();
+  ctx.fillStyle = "#aeb9c4"; ctx.beginPath(); ctx.arc(132, 178, 34, 0, 7); ctx.fill();
+  rr(96, 214, 72, 56, 30); ctx.fill();
+  // text lines
+  function line(x, y, w, c) { ctx.fillStyle = c || "#c3ccd5"; rr(x, y, w, 11, 5); ctx.fill(); }
+  ctx.fillStyle = "#5b656e"; ctx.font = "600 12px system-ui, sans-serif";
+  var lx = 224, ly = 128;
+  ["SURNAME","GIVEN NAMES","DATE OF BIRTH","DOCUMENT No.","NATIONALITY","EXPIRES"].forEach(function (lab, i) {
+    ctx.fillStyle = "#8a949d"; ctx.font = "600 10px system-ui, sans-serif"; ctx.fillText(lab, lx, ly + i*24);
+    line(lx, ly + 4 + i*24, 150 + (i*37 % 90), "#1f2731");
+  });
+  // MRZ
+  ctx.fillStyle = "#eef2f6"; ctx.fillRect(46, H-78, W-92, 38);
+  ctx.fillStyle = "#1f2731"; ctx.font = "13px ui-monospace, monospace";
+  ctx.fillText("P<SPECIMEN<<FICHRS<<<<<<<<<<<<<<<<<<<<<<<<<<<<", 70, H-56);
+  ctx.fillText("X0000000<0SPC0000000F0000000<<<<<<<<<<<<<<<00", 70, H-44);
+
+  // ---- bake the same watermark the real viewer uses ----
+  var stamp = "VIEW ONLY · alex@example.com · 203.0.113.7 · 2026-06-24 16:40 UTC";
+  var size = Math.max(16, Math.round(W / 22));
+  ctx.font = "600 " + size + "px system-ui, sans-serif";
+  var stepX = ctx.measureText(stamp).width + size * 3;
+  var stepY = size * 4.5;
+  ctx.save();
+  ctx.translate(W/2, H/2); ctx.rotate(-Math.PI/6);
+  var span = Math.hypot(W, H), row = 0;
+  for (var y = -span; y < span; y += stepY, row++) {
+    for (var x = -span + (row % 2) * stepX/2; x < span; x += stepX) {
+      ctx.fillStyle = "rgba(0,0,0,0.13)"; ctx.fillText(stamp, x+1.5, y+1.5);
+      ctx.fillStyle = "rgba(255,255,255,0.20)"; ctx.fillText(stamp, x, y);
+    }
+  }
+  ctx.restore();
+})();
+
+// ---- (B) admin demo: stub the Gokapi API, render rows, load the REAL admin.js ----
+(function () {
+  // a tiny snow photo as the unlimited-file hotlink target (data URL, no network)
+  var SNOW = "data:image/svg+xml;utf8," + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="288" height="200">' +
+    '<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0" stop-color="#bfe0ff"/><stop offset="1" stop-color="#eaf6ff"/></linearGradient></defs>' +
+    '<rect width="288" height="200" fill="url(#s)"/>' +
+    '<path d="M0 150 L70 95 L120 135 L180 80 L235 125 L288 92 L288 200 L0 200 Z" fill="#8fb7d6"/>' +
+    '<path d="M0 170 L60 130 L130 168 L200 120 L288 160 L288 200 L0 200 Z" fill="#cfe6f5"/>' +
+    '<circle cx="232" cy="48" r="20" fill="#fff7df"/></svg>');
+
+  var FILES = [
+    { Id: "id1", Name: "snow-ridge.png", ContentType: "image/png", UrlHotlink: SNOW, UnlimitedDownloads: true,  DownloadsRemaining: 0, IsPasswordProtected: false },
+    { Id: "id2", Name: "leak-me.png",    ContentType: "image/png", UrlHotlink: SNOW, UnlimitedDownloads: false, DownloadsRemaining: 2, IsPasswordProtected: false },
+    { Id: "id3", Name: "passport.pdf",   ContentType: "application/pdf", UrlHotlink: "/dh/id3/passport.pdf", UnlimitedDownloads: true, DownloadsRemaining: 0, IsPasswordProtected: true },
+  ];
+
+  // stub the endpoints admin.js calls
+  var realFetch = window.fetch.bind(window);
+  window.fetch = function (url, opts) {
+    var u = String(url);
+    if (u.indexOf("/auth/token") !== -1) return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve({ key: "DEMO" }); } });
+    if (u.indexOf("/api/files/list") !== -1) return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(FILES); } });
+    return realFetch(url, opts);
+  };
+  // Gokapi's native deleteFile — here it just removes the row if confirmed
+  window.deleteFile = function (id) {
+    var tr = document.getElementById("row-" + id);
+    if (tr) tr.remove();
+  };
+
+  var body = document.getElementById("files-body");
+  body.innerHTML = FILES.map(function (f) {
+    var rem = f.UnlimitedDownloads ? '<span class="chip">unlimited</span>'
+      : '<span class="chip lim">' + f.DownloadsRemaining + ' left</span>';
+    var type = f.IsPasswordProtected ? "🔒 protected" : (f.ContentType.indexOf("image/") === 0 ? "image" : "document");
+    return '<tr id="row-' + f.Id + '">' +
+      '<td class="nm" id="cell-name-' + f.Id + '">' + f.Name + '</td>' +
+      '<td>' + rem + '</td><td>' + type + '</td>' +
+      '<td><button id="button-delete-' + f.Id + '" class="btn-del" onclick="deleteFile(\'' + f.Id + '\')">Delete</button></td></tr>';
+  }).join("");
+
+  // load the real overlay
+  var s = document.createElement("script");
+  s.src = "../admin.js";
+  // Screenshot affordance: ?shot=preview auto-hovers the unlimited row so the
+  // download-safe preview tooltip is captured in a static render. Harmless otherwise.
+  if (location.search.indexOf("shot=preview") !== -1) {
+    s.addEventListener("load", function () {
+      setTimeout(function () {
+        var cell = document.getElementById("cell-name-id1");
+        var r = cell.getBoundingClientRect();
+        cell.dispatchEvent(new MouseEvent("mouseover", { bubbles: true, clientX: r.left + 60, clientY: r.top + 6 }));
+      }, 500);
+    });
+  }
+  document.body.appendChild(s);
+})();
+
+// ---- (C) palette swatches ----
+(function () {
+  var SW = [
+    ["Glacier", "var(--st-glacier)", "accent · borders · dark-stage fill"],
+    ["Glacier deep", "var(--st-glacier-deep)", "light-chrome fill · links"],
+    ["Amber", "var(--st-amber)", "expiry · caution (dark ink)"],
+    ["Pine", "var(--st-pine)", "success accent"],
+    ["Snow", "var(--st-bg)", "light background"],
+    ["Graphite", "var(--st-graphite)", "ink on color fills"],
+    ["Night", "oklch(0.175 0.012 252)", "dark stage background"],
+    ["Night ink", "oklch(0.885 0.008 250)", "text on dark · 13.4:1"]
+  ];
+  document.getElementById("swatches").innerHTML = SW.map(function (s) {
+    return '<div class="sw"><div class="chipc" style="background:' + s[1] + '"></div>' +
+      '<div class="meta"><div class="role">' + s[0] + '</div><div class="val">' + s[2] + '</div></div></div>';
+  }).join("");
+})();
+</script>
+</body>
+</html>

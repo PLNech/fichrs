@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 104" role="img" aria-label="fichrs">
+  <!-- A trail of footprints walking up and to the right, fresher prints in front.
+       fill=currentColor so it takes the accent (glacier) on any stage. -->
+  <title>fichrs — a trail in the snow</title>
+  <g fill="currentColor">
+    <!-- back (oldest, faintest) -->
+    <g transform="translate(20 86) rotate(-26)" opacity="0.22">
+      <ellipse cx="0" cy="0" rx="6" ry="9.5"/>
+      <ellipse cx="0.4" cy="13.5" rx="4.3" ry="5.2"/>
+    </g>
+    <g transform="translate(43 66) rotate(-26)" opacity="0.42">
+      <ellipse cx="-5" cy="0" rx="6" ry="9.5"/>
+      <ellipse cx="-4.6" cy="13.5" rx="4.3" ry="5.2"/>
+    </g>
+    <g transform="translate(68 45) rotate(-26)" opacity="0.68">
+      <ellipse cx="0" cy="0" rx="6" ry="9.5"/>
+      <ellipse cx="0.4" cy="13.5" rx="4.3" ry="5.2"/>
+    </g>
+    <!-- front (newest, solid) -->
+    <g transform="translate(94 23) rotate(-26)" opacity="1">
+      <ellipse cx="-5" cy="0" rx="6" ry="9.5"/>
+      <ellipse cx="-4.6" cy="13.5" rx="4.3" ry="5.2"/>
+    </g>
+  </g>
+</svg>
