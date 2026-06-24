@@ -89,7 +89,7 @@
     outline: none; border-color: var(--st-glacier);
     box-shadow: 0 0 0 3px color-mix(in oklab, var(--st-glacier) 25%, transparent);
   }
-  /* Primary action: glacier FILL + dark ink (8.3:1). White-on-glacier would be 2.2:1 — a fail. */
+  /* Primary action: glacier FILL + dark ink (8.3:1). White-on-glacier would be 2.2:1, a fail. */
   .card button {
     margin-top: 14px; width: 100%; padding: 10px; border: 0; border-radius: var(--st-r-sm);
     background: var(--st-glacier); color: var(--st-graphite);
@@ -228,7 +228,7 @@
     });
   }
 
-  var GONE_MSG = "This link is no longer available — it may have expired or reached its view limit.";
+  var GONE_MSG = "This link is no longer available. It may have expired or reached its view limit.";
 
   function attempt() {
     fetchDoc().then(function (res) {
@@ -249,7 +249,7 @@
     }).then(function () { return fetchDoc(); }).then(function (res) {
       if (res === "GONE") { fail(GONE_MSG); return; }
       if (res === "NEEDS_PW") {
-        document.getElementById("pwerr").textContent = "Wrong password — try again.";
+        document.getElementById("pwerr").textContent = "Wrong password. Try again.";
         return;
       }
       render(res);

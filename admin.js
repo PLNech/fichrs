@@ -1,4 +1,4 @@
-// fichrs — Gokapi admin overlay (snow-trail). Drop into Gokapi's customDir.
+// fichrs: Gokapi admin overlay (snow-trail). Drop into Gokapi's customDir.
 //
 // Two safety behaviours for the Gokapi v2.2.x admin file list, both best-effort
 // and self-contained. Neither couples to any external CLI or service.
@@ -140,7 +140,7 @@
     var f = map && map[id];
     var name = f && f.Name ? f.Name : id;
     var msg = 'Delete "' + name + '" permanently?\n\n' +
-      "Gokapi drops the file's key on delete — this is not recoverable here.";
+      "Gokapi drops the file's key on delete; this is not recoverable here.";
     if (!window.confirm(msg)) {
       ev.preventDefault();
       ev.stopImmediatePropagation();

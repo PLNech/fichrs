@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 104" role="img" aria-label="fichrs">
   <!-- A trail of footprints walking up and to the right, fresher prints in front.
        fill=currentColor so it takes the accent (glacier) on any stage. -->
-  <title>fichrs — a trail in the snow</title>
+  <title>fichrs: a trail in the snow</title>
   <g fill="currentColor">
     <!-- back (oldest, faintest) -->
     <g transform="translate(20 86) rotate(-26)" opacity="0.22">

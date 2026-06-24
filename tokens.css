@@ -1,11 +1,11 @@
-/* fichrs — snow-trail design tokens (single source of truth).
+/* fichrs: snow-trail design tokens (single source of truth).
  *
  * A shared file leaves a trail: the watermark, the expiry, the short link, the
  * provenance stamp. fichrs ("fichiers" + "traces") dresses that idea in snow and
  * glacier light. Two stages share one palette:
  *
- *   - LIGHT CHROME  (default :root)        — management surfaces, bright and calm.
- *   - DARK STAGE    ([data-st-stage=night]) — the view-only viewer; the document
+ *   - LIGHT CHROME  (default :root)        : management surfaces, bright and calm.
+ *   - DARK STAGE    ([data-st-stage=night]) : the view-only viewer; the document
  *                                             is the light source, like a gallery wall.
  *
  * Every fill/text pair below is WCAG-verified (see contrast notes inline).
@@ -15,10 +15,10 @@
 :root {
   /* ---- brand primitives (stage-independent) ---------------------------- */
   --st-glacier:      oklch(0.74 0.11 245);   /* accent: links-on-dark, borders, hover, chips */
-  --st-glacier-deep: oklch(0.52 0.13 248);   /* fill on light chrome — white text = 5.5:1     */
-  --st-amber:        oklch(0.78 0.105 62);   /* expiry / caution — pair with --st-graphite ink */
+  --st-glacier-deep: oklch(0.52 0.13 248);   /* fill on light chrome, white text = 5.5:1     */
+  --st-amber:        oklch(0.78 0.105 62);   /* expiry / caution, pair with --st-graphite ink */
   --st-pine:         oklch(0.70 0.13 155);   /* success accent (chips, text on dark)           */
-  --st-pine-deep:    oklch(0.52 0.12 155);   /* success fill on light — white text = 5.2:1     */
+  --st-pine-deep:    oklch(0.52 0.12 155);   /* success fill on light, white text = 5.2:1     */
   --st-graphite:     oklch(0.27 0.022 252);  /* near-black ink: text on glacier/amber fills    */
   --st-paper:        oklch(1 0 0);           /* white: text on the -deep fills                 */
 

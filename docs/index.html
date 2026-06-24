@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>fichrs — a snow-trail theme for Gokapi</title>
+<title>fichrs: a snow-trail theme for Gokapi</title>
 <meta name="description" content="fichrs dresses self-hosted file sharing in snow and glacier light: a download-safe Gokapi admin overlay and a view-only watermarked viewer.">
 <link rel="icon" href="../assets/footprint.svg" type="image/svg+xml">
 
@@ -175,7 +175,7 @@
 <section id="admin">
   <div class="wrap">
     <h2>The download-safe admin</h2>
-    <p class="sub lead">The same <code>custom.css</code> and <code>admin.js</code> shipped in this repo, running live on a mock file list. Hover a row, click a delete button — these are the real behaviours, not a video.</p>
+    <p class="sub lead">The same <code>custom.css</code> and <code>admin.js</code> shipped in this repo, running live on a mock file list. Hover a row, click a delete button: these are the real behaviours, not a video.</p>
     <div class="mockwin">
       <div class="titlebar"><span class="dotrow"><i></i><i></i><i></i></span> Gokapi · Admin</div>
       <table class="files">
@@ -245,7 +245,7 @@
   ctx.fillStyle = "#166daf";
   ctx.font = "700 20px system-ui, sans-serif"; ctx.fillText("IDENTITY  DOCUMENT", 70, 76);
   ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.font = "600 12px system-ui, sans-serif";
-  ctx.fillText("SPECIMEN — NOT A REAL DOCUMENT", W-260, 73);
+  ctx.fillText("SPECIMEN · NOT A REAL DOCUMENT", W-260, 73);
   // photo box
   ctx.fillStyle = "#dde4ea"; rr(72, 120, 120, 150, 8); ctx.fill();
   ctx.fillStyle = "#aeb9c4"; ctx.beginPath(); ctx.arc(132, 178, 34, 0, 7); ctx.fill();
@@ -308,7 +308,7 @@
     if (u.indexOf("/api/files/list") !== -1) return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(FILES); } });
     return realFetch(url, opts);
   };
-  // Gokapi's native deleteFile — here it just removes the row if confirmed
+  // Gokapi's native deleteFile: here it just removes the row if confirmed
   window.deleteFile = function (id) {
     var tr = document.getElementById("row-" + id);
     if (tr) tr.remove();

@@ -1,4 +1,4 @@
-// Runtime harness for ../admin.js — proves the load-bearing behaviours that a
+// Runtime harness for ../admin.js: proves the load-bearing behaviours that a
 // syntax check can't: the capture-phase delete guard actually suppresses Gokapi's
 // inline onclick=deleteFile(...), download-limited files are NOT fetched on hover,
 // unlimited images ARE previewed, non-images/password files show a note.

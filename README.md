@@ -25,14 +25,14 @@ supported seam and survives upgrades.
 | | |
 |---|---|
 | ![The view-only viewer](assets/screenshots/viewer.png) | ![The download-safe admin](assets/screenshots/admin.png) |
-| **The view-only viewer** — a password-gated dark stage with the watermark baked into the pixels. | **The download-safe admin** — hover to preview, without spending a download. |
+| **The view-only viewer**: a password-gated dark stage with the watermark baked into the pixels. | **The download-safe admin**: hover to preview, without spending a download. |
 
 ## What's in the box
 
-- **`tokens.css`** — the snow-trail design system. One OKLCH palette, two stages
+- **`tokens.css`**: the snow-trail design system. One OKLCH palette, two stages
   (light chrome for managing, a dark stage for viewing). Every fill and text pair
   is contrast-verified.
-- **`custom.css` + `admin.js`** — the Gokapi admin overlay. Two safety behaviours:
+- **`custom.css` + `admin.js`**: the Gokapi admin overlay. Two safety behaviours:
   - **Download-safe preview.** Hotlinks count against a file's download limit in
     Gokapi (`ServeFile(..., increaseCounter=true)`). The hover preview fetches an
     image only when its downloads are *unlimited*; limited files show a cost note
@@ -40,7 +40,7 @@ supported seam and survives upgrades.
   - **Accidental-delete guard.** Gokapi deletes on a single unconfirmed click. A
     capture-phase `confirm()` names the file first; Cancel suppresses the native
     handler before it ever runs.
-- **`viewer/index.html`** — a standalone view-only viewer. It prompts for the
+- **`viewer/index.html`**: a standalone view-only viewer. It prompts for the
   file's password, renders the document to `<canvas>` behind a diagonal watermark
   (recipient, IP, access time), and strips the obvious save affordances.
 
